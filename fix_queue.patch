@@ -1,0 +1,131 @@
+--- src/vibe-sandbox/VibeStudyRoom.tsx
++++ src/vibe-sandbox/VibeStudyRoom.tsx
+@@ -799,3 +799,3 @@
+ 
+-  const [studyQueue, setStudyQueue] = useState<Flashcard[]>([]);
++  const [studyQueue, setStudyQueue] = useState<string[]>([]);
+   const [currentIndex, setCurrentIndex] = useState(0);
+@@ -1122,3 +1122,3 @@
+ 
+-  const queueInitDeckIdRef = useRef<string | null>(null);
++  const queueInitRef = useRef<{ id: string | null; loaded: boolean }>({ id: null, loaded: false });
+ 
+@@ -1126,5 +1126,6 @@
+     if (deck) {
+-      if (queueInitDeckIdRef.current === deck.id) return; // Prevent overwriting study state on background syncs
+-      queueInitDeckIdRef.current = deck.id;
++      const isLoaded = !isLoading && !!deck.cards;
++      if (queueInitRef.current.id === deck.id && queueInitRef.current.loaded === isLoaded) return;
++      queueInitRef.current = { id: deck.id, loaded: isLoaded };
+ 
+@@ -1161,3 +1162,3 @@
+       }
+-      setStudyQueue(due);
++      setStudyQueue(due.map(c => c.id));
+ 
+@@ -1254,3 +1255,3 @@
+     setWeakCardIds(savedWeakIds);
+-    setStudyQueue(weakCards);
++    setStudyQueue(weakCards.map(c => c.id));
+     setStudyMode("weak");
+@@ -1269,3 +1270,3 @@
+     if (!deck) return;
+-    setStudyQueue(deck.cards || []);
++    setStudyQueue((deck.cards || []).map(c => c.id));
+     setStudyMode("all");
+@@ -1283,5 +1284,5 @@
+   const currentCard = useMemo(() => {
+-    const queueCard = studyQueue[currentIndex];
+-    if (!queueCard || !deck?.cards) return queueCard;
+-    return deck.cards.find((c: any) => c.id === queueCard.id) || queueCard;
++    const queueCardId = studyQueue[currentIndex];
++    if (!queueCardId || !deck?.cards) return null;
++    return deck.cards.find((c: any) => c.id === queueCardId) || null;
+   }, [studyQueue, currentIndex, deck]);
+@@ -1330,3 +1331,3 @@
+       }
+-      setStudyQueue((prev) => prev.filter((c) => c.id !== currentCard.id));
++      setStudyQueue((prev) => prev.filter((id) => id !== currentCard.id));
+       setDeleteCountdown(null);
+@@ -1479,9 +1480,2 @@
+         );
+-        setStudyQueue((prevQueue) =>
+-          prevQueue.map((c) =>
+-            c.id === currentCard.id
+-              ? { ...c, example_sentence: data.example }
+-              : c
+-          )
+-        );
+         setRawDeck((prev: any) => {
+@@ -2168,13 +2162,2 @@
+       );
+-      setStudyQueue((prevQueue) =>
+-        prevQueue.map((c) =>
+-          c.id === currentCard.id
+-            ? {
+-                ...c,
+-                front: editFront,
+-                back: editBack,
+-                example_sentence: editExampleSentence,
+-              }
+-            : c
+-        )
+-      );
+       setRawDeck((prev: any) => {
+@@ -2263,11 +2246,2 @@
+       );
+-      
+-      setStudyQueue((prevQueue) =>
+-        prevQueue.map((c) =>
+-          c.id === currentCard.id
+-            ? {
+-                ...c,
+-                front: newFront,
+-                back: newBack,
+-                example_sentence: newExample !== undefined ? newExample : c.example_sentence,
+-              }
+-            : c
+-        )
+-      );
+       setRawDeck((prev: any) => {
+@@ -2357,3 +2331,3 @@
+       store.addCardLocally(deck.id, newCardObj);
+-      setStudyQueue((prev) => [...prev, newCardObj]);
++      setStudyQueue((prev) => [...prev, newCardObj.id]);
+       setEditSuccessMessage("Đã thêm một thẻ mới vào bộ học tập!");
+@@ -2378,3 +2352,3 @@
+       store.removeCardLocally(targetDeckId, targetCard.id);
+-      setStudyQueue((prev) => prev.filter((c) => c.id !== targetCard.id));
++      setStudyQueue((prev) => prev.filter((id) => id !== targetCard.id));
+ 
+@@ -2411,3 +2385,3 @@
+     setStudyQueue((prevQueue) => {
+-      const indexInQueue = prevQueue.findIndex((qCard) => qCard.id === c.id);
++      const indexInQueue = prevQueue.findIndex((id) => id === c.id);
+       if (indexInQueue !== -1) {
+@@ -2438,7 +2412,7 @@
+       let targetQueue = studyQueue;
+-      const indexInQueue = studyQueue.findIndex(
+-        (qCard) => qCard.id === card.id,
+-      );
++      const indexInQueue = studyQueue.findIndex((id) => id === card.id);
+       if (indexInQueue === -1) {
+-        targetQueue = deck.cards || [];
++        targetQueue = (deck.cards || []).map(c => c.id);
+         setStudyQueue(targetQueue);
+@@ -2462,3 +2436,3 @@
+     setStudyQueue((prevQueue) => {
+-      const indexInQueue = prevQueue.findIndex((qCard) => qCard.id === c.id);
++      const indexInQueue = prevQueue.findIndex((id) => id === c.id);
+       if (indexInQueue !== -1) {
+@@ -2496,6 +2470,8 @@
+     const sessionCardsMasteryAvg = studyQueue.length
+       ? Math.round(
+-          studyQueue.reduce((sum, c) => sum + (Number(c.mastery) || 0), 0) /
+-            studyQueue.length,
++          studyQueue.reduce((sum, id) => {
++            const card = deck?.cards?.find((c: any) => c.id === id);
++            return sum + (Number(card?.mastery) || 0);
++          }, 0) / studyQueue.length
+         )
+       : 0;
